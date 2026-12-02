@@ -14,6 +14,13 @@ spec:
                 name: ping-pong-svc
                 port:
                   number: 2345
+          - path: /pongs
+            pathType: Prefix
+            backend:
+              service:
+                name: ping-pong-svc
+                port:
+                  number: 2345
           - path: /
             pathType: Prefix
             backend:
