@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ahmedelsherbiny0/ping-pong:v1.5
+          image: ahmedelsherbiny0/ping-pong:v1.6
           env:
             - name: PORT
               valueFrom:
