@@ -32,11 +32,7 @@ const initDb = async () => {
 
 initDb();
 
-app.get("/", (req, res) => {
-  res.sendStatus(200);
-});
-
-app.get("/pingpong", async (req, res) => {
+app.get("/", async (req, res) => {
   const result = await pool.query(
     "UPDATE pingpong SET counter = counter + 1 WHERE id = 1 RETURNING counter;",
   );
