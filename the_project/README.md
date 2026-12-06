@@ -2,9 +2,9 @@
 
 ## Deployment
 
-Deploy to Kubernetes with:
+Deploy to Kubernetes with Kustomize:
 ```bash
-kubectl apply -R -f manifests/
+kubectl apply -k manifests/
 ```
 
 ## Endpoints

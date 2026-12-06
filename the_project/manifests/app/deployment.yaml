@@ -19,7 +19,7 @@ spec:
             claimName: todo-image-claim
       containers:
         - name: todo-app
-          image: ahmedelsherbiny0/todo-app:v1.7
+          image: PROJECT/TODO_APP_IMAGE
           env:
             - name: PORT
               valueFrom:
@@ -57,7 +57,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: ahmedelsherbiny0/todo-backend:v1.3
+          image: PROJECT/TODO_BACKEND_IMAGE
           env:
             - name: PORT
               valueFrom:
