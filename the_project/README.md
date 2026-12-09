@@ -9,7 +9,7 @@ kubectl apply -k manifests/
 
 ## CI/CD Pipeline
 
-The GitHub Actions workflow in `.github/workflows/deploy-the-project.yaml` builds and pushes `todo-app` and `todo-backend` images to Docker Hub, updates the Kustomize image placeholders (`PROJECT/TODO_APP_IMAGE` and `PROJECT/TODO_BACKEND_IMAGE`), and verifies deployment with `kubectl apply -k` against an ephemeral `k3d` cluster.
+The GitHub Actions workflow in `.github/workflows/deploy-the-project.yaml` triggers on pushes to any branch, derives a valid Kubernetes namespace from the branch name (e.g., `assignment-3.7` → `assignment-3-7`, `main` → `main`), builds and pushes `todo-app` and `todo-backend` images to Docker Hub, updates the Kustomize namespace and image placeholders (`PROJECT/TODO_APP_IMAGE` and `PROJECT/TODO_BACKEND_IMAGE`), and verifies deployment with `kubectl apply -k` against an ephemeral `k3d` cluster.
 
 ## Endpoints
 

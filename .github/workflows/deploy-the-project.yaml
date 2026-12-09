@@ -3,8 +3,7 @@ name: Deploy the_project
 on:
   push:
     branches:
-      - main
-      - assignment-3.6
+      - '**'
   workflow_dispatch:
 
 jobs:
@@ -53,9 +52,21 @@ jobs:
           done
           kubectl rollout status deployment/traefik -n kube-system --timeout=120s
 
+      - name: Set branch namespace
+        run: |
+          NAMESPACE=$(printf '%s' "${GITHUB_REF_NAME}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//')
+          if [ -z "${NAMESPACE}" ]; then
+            echo "Could not derive a valid Kubernetes namespace from '${GITHUB_REF_NAME}'" >&2
+            exit 1
+          fi
+          echo "Deploying branch '${GITHUB_REF_NAME}' to namespace '${NAMESPACE}'"
+          echo "NAMESPACE=${NAMESPACE}" >> "${GITHUB_ENV}"
+
       - name: Deploy with Kustomize
         working-directory: ./the_project/manifests
         run: |
+          sed -i "s/^  name: project$/  name: ${NAMESPACE}/" namespace.yaml
+          kustomize edit set namespace "${NAMESPACE}"
           kustomize edit set image \
             PROJECT/TODO_APP_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/todo-app:${{ github.sha }} \
             PROJECT/TODO_BACKEND_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/todo-backend:${{ github.sha }}
@@ -63,9 +74,9 @@ jobs:
 
       - name: Verify rollout and endpoints
         run: |
-          kubectl rollout status statefulset/postgres-statefulset -n project --timeout=180s
-          kubectl rollout status deployment/todo-app-dep -n project --timeout=180s
-          kubectl rollout status deployment/todo-backend-dep -n project --timeout=180s
-          kubectl get pods -n project
+          kubectl rollout status statefulset/postgres-statefulset -n "${NAMESPACE}" --timeout=180s
+          kubectl rollout status deployment/todo-app-dep -n "${NAMESPACE}" --timeout=180s
+          kubectl rollout status deployment/todo-backend-dep -n "${NAMESPACE}" --timeout=180s
+          kubectl get pods -n "${NAMESPACE}"
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS http://localhost:8081/ | head -n 5
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS http://localhost:8081/todos
