@@ -1,0 +1,50 @@
+name: Cleanup Deleted Branch Environment
+
+on:
+  delete:
+  workflow_dispatch:
+    inputs:
+      branch_name:
+        description: 'Branch name whose namespace should be deleted'
+        required: true
+        type: string
+
+jobs:
+  cleanup:
+    name: Delete Branch Namespace
+    if: >
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.branch_name != 'main')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Derive branch namespace
+        env:
+          DELETED_BRANCH: ${{ github.event_name == 'delete' && github.event.ref || inputs.branch_name }}
+        run: |
+          NAMESPACE=$(printf '%s' "${DELETED_BRANCH}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//')
+          if [ -z "${NAMESPACE}" ] || [ "${NAMESPACE}" = "main" ]; then
+            echo "Refusing to delete invalid or protected namespace '${NAMESPACE}'" >&2
+            exit 1
+          fi
+          echo "Target namespace for deleted branch '${DELETED_BRANCH}': '${NAMESPACE}'"
+          echo "NAMESPACE=${NAMESPACE}" >> "${GITHUB_ENV}"
+
+      - name: Install k3d
+        run: |
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+
+      - name: Create ephemeral k3d cluster and seed branch namespace
+        run: |
+          k3d cluster create ci-cleanup --wait
+          kubectl create namespace "${NAMESPACE}"
+          kubectl get namespace "${NAMESPACE}"
+
+      - name: Delete branch namespace
+        run: |
+          kubectl delete namespace "${NAMESPACE}" --ignore-not-found --wait=true
+          if kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1; then
+            echo "Namespace '${NAMESPACE}' still exists!" >&2
+            exit 1
+          fi
+          echo "Verified namespace '${NAMESPACE}' is deleted."
