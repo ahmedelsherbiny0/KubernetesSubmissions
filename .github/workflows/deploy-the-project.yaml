@@ -45,6 +45,12 @@ jobs:
       - name: Create ephemeral k3d cluster
         run: |
           k3d cluster create ci-cluster -p "8081:80@loadbalancer" --wait
+          for i in $(seq 1 45); do
+            if kubectl get deployment/traefik -n kube-system >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
           kubectl rollout status deployment/traefik -n kube-system --timeout=120s
 
       - name: Deploy with Kustomize
