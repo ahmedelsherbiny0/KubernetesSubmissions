@@ -21,7 +21,8 @@ const initDb = async () => {
       task VARCHAR(140) NOT NULL
     )`);
   } catch (error) {
-    console.error("Error initializing database:", error);
+    console.error("Error initializing database, retrying in 3s:", error);
+    setTimeout(initDb, 3000);
   }
 };
 
