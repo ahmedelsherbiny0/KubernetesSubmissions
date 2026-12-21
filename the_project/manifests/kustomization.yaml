@@ -5,6 +5,7 @@ resources:
   - postgres/secret.yaml
   - postgres/service.yaml
   - postgres/statefulset.yaml
+  - postgres/backup-cronjob.yaml
   - app/configmap.yaml
   - app/persistentvolumeclaim.yaml
   - app/service.yaml
@@ -18,3 +19,6 @@ images:
   - name: PROJECT/TODO_BACKEND_IMAGE
     newName: ahmedelsherbiny0/todo-backend
     newTag: v1.3
+  - name: PROJECT/DB_BACKUP_IMAGE
+    newName: ahmedelsherbiny0/db-backup
+    newTag: v1.0

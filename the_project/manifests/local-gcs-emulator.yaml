@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gcs-backup-config
+data:
+  STORAGE_EMULATOR_HOST: "http://fake-gcs-server-svc:4443"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-gcs-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-gcs-server
+  template:
+    metadata:
+      labels:
+        app: fake-gcs-server
+    spec:
+      containers:
+        - name: fake-gcs-server
+          image: fsouza/fake-gcs-server:latest
+          args:
+            - "-scheme"
+            - "http"
+            - "-port"
+            - "4443"
+            - "-backend"
+            - "memory"
+            - "-public-host"
+            - "fake-gcs-server-svc:4443"
+          ports:
+            - containerPort: 4443
+              name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-gcs-server-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: fake-gcs-server
+  ports:
+    - port: 4443
+      targetPort: 4443

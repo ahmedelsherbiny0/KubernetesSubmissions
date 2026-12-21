@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup-cronjob
+  namespace: project
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: postgres-backup
+              image: PROJECT/DB_BACKUP_IMAGE
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - secretRef:
+                    name: postgres-secret
+              env:
+                - name: GCS_BUCKET
+                  value: "todo-app-db-backups"
+                - name: GOOGLE_APPLICATION_CREDENTIALS
+                  value: "/var/secrets/google/key.json"
+                - name: STORAGE_EMULATOR_HOST
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gcs-backup-config
+                      key: STORAGE_EMULATOR_HOST
+                      optional: true
+              volumeMounts:
+                - name: gcs-key
+                  mountPath: /var/secrets/google
+                  readOnly: true
+          volumes:
+            - name: gcs-key
+              secret:
+                secretName: gcs-backup-key
+                optional: true
