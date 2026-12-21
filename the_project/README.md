@@ -9,7 +9,7 @@ kubectl apply -k manifests/
 
 ## CI/CD Pipeline
 
-The GitHub Actions workflow in `.github/workflows/deploy-the-project.yaml` triggers on pushes to any branch, derives a valid Kubernetes namespace from the branch name (e.g., `assignment-3.7` → `assignment-3-7`, `main` → `main`), builds and pushes `todo-app` and `todo-backend` images to Docker Hub, updates the Kustomize namespace and image placeholders (`PROJECT/TODO_APP_IMAGE` and `PROJECT/TODO_BACKEND_IMAGE`), and verifies deployment with `kubectl apply -k` against an ephemeral `k3d` cluster.
+The GitHub Actions workflow in `.github/workflows/deploy-the-project.yaml` triggers on pushes to any branch, derives a valid Kubernetes namespace from the branch name (e.g., `assignment-3.7` → `assignment-3-7`, `main` → `main`), builds and pushes `todo-app`, `todo-backend`, and `db-backup` images to Docker Hub, updates the Kustomize namespace and image placeholders (`PROJECT/TODO_APP_IMAGE`, `PROJECT/TODO_BACKEND_IMAGE`, and `PROJECT/DB_BACKUP_IMAGE`), and verifies deployment with `kubectl apply -k` against an ephemeral `k3d` cluster.
 
 When a non-`main` branch is deleted, `.github/workflows/cleanup-branch-env.yaml` removes the corresponding branch namespace (`kubectl delete namespace`) against an ephemeral `k3d` cluster.
 
@@ -59,3 +59,14 @@ When running this application in a cloud Kubernetes environment (such as GKE), t
   - Heavy Day-2 maintenance burden: upgrades, security patches, disk resizing, and failover are all your team's responsibility.
   - Backups and disaster recovery are error-prone if hand-rolled—an untested `CronJob` backup can fail silently until data is already lost.
   - Achieving production-grade HA in Kubernetes adds significant operational complexity (either manually or via a database operator).
+
+## Database Backups
+
+`manifests/postgres/backup-cronjob.yaml` runs a daily `CronJob` (`0 2 * * *`) using `db-backup/` (`pg_dump` + `@google-cloud/storage`) to upload backups to Google Cloud Storage (`GCS_BUCKET=todo-app-db-backups`).
+
+Create the GCS credentials Secret from the CLI:
+```bash
+kubectl create secret generic gcs-backup-key --from-file=key.json=/path/to/key.json -n project
+```
+
+For local `k3d` testing without GCP, apply `manifests/local-gcs-emulator.yaml` in the target namespace (`fake-gcs-server`).

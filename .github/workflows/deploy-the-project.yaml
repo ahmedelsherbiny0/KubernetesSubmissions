@@ -35,6 +35,13 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/todo-backend:${{ github.sha }}
 
+      - name: Build and push db-backup
+        uses: docker/build-push-action@v7
+        with:
+          context: ./the_project/db-backup
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/db-backup:${{ github.sha }}
+
       - name: Install k3d and kustomize
         run: |
           curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
@@ -69,7 +76,8 @@ jobs:
           kustomize edit set namespace "${NAMESPACE}"
           kustomize edit set image \
             PROJECT/TODO_APP_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/todo-app:${{ github.sha }} \
-            PROJECT/TODO_BACKEND_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/todo-backend:${{ github.sha }}
+            PROJECT/TODO_BACKEND_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/todo-backend:${{ github.sha }} \
+            PROJECT/DB_BACKUP_IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/db-backup:${{ github.sha }}
           kubectl apply -k .
 
       - name: Verify rollout and endpoints
@@ -80,3 +88,24 @@ jobs:
           kubectl get pods -n "${NAMESPACE}"
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS http://localhost:8081/ | head -n 5
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS http://localhost:8081/todos
+
+      - name: Verify database backup CronJob with GCS emulator
+        run: |
+          kubectl apply -n "${NAMESPACE}" -f ./the_project/manifests/local-gcs-emulator.yaml
+          kubectl rollout status deployment/fake-gcs-server -n "${NAMESPACE}" --timeout=120s
+          curl -fsS -X POST http://localhost:8081/todos \
+            -H "Content-Type: application/json" \
+            -d '{"task":"CI backup verification todo"}'
+          kubectl create job --from=cronjob/postgres-backup-cronjob ci-backup-test -n "${NAMESPACE}"
+          kubectl wait --for=condition=complete job/ci-backup-test -n "${NAMESPACE}" --timeout=120s
+          kubectl logs job/ci-backup-test -n "${NAMESPACE}"
+          kubectl port-forward -n "${NAMESPACE}" svc/fake-gcs-server-svc 4443:4443 >/tmp/gcs-pf.log 2>&1 &
+          PF_PID=$!
+          trap "kill ${PF_PID} 2>/dev/null || true" EXIT
+          sleep 2
+          OBJECTS=$(curl -fsS "http://localhost:4443/storage/v1/b/todo-app-db-backups/o")
+          echo "${OBJECTS}"
+          OBJECT_NAME=$(printf '%s' "${OBJECTS}" | jq -r '.items[0].name')
+          test -n "${OBJECT_NAME}" && test "${OBJECT_NAME}" != "null"
+          curl -fsS "http://localhost:4443/download/storage/v1/b/todo-app-db-backups/o/${OBJECT_NAME}?alt=media" | grep -q "CI backup verification todo"
+          echo "Verified backup object '${OBJECT_NAME}' contains the test todo."
