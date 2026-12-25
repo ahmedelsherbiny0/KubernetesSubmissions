@@ -36,6 +36,13 @@ spec:
                 - name: gcs-key
                   mountPath: /var/secrets/google
                   readOnly: true
+              resources:
+                requests:
+                  cpu: "25m"
+                  memory: "64Mi"
+                limits:
+                  cpu: "200m"
+                  memory: "256Mi"
           volumes:
             - name: gcs-key
               secret:

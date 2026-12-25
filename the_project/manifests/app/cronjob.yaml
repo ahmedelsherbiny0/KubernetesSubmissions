@@ -20,3 +20,10 @@ spec:
                   URL=$(curl -s -I -o /dev/null -w "%{redirect_url}" "https://en.wikipedia.org/wiki/Special:Random")                                      
                   echo "Random article found: $URL"
                   curl -s -X POST http://todo-backend-svc:2345/todos -H "Content-Type: application/json" -d "{\"task\": \"Read $URL\"}"
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
