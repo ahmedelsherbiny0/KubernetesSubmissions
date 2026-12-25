@@ -70,3 +70,16 @@ kubectl create secret generic gcs-backup-key --from-file=key.json=/path/to/key.j
 ```
 
 For local `k3d` testing without GCP, apply `manifests/local-gcs-emulator.yaml` in the target namespace (`fake-gcs-server`).
+
+## Resource Requests & Limits (Exercise 3.11)
+
+All project workloads configure `Burstable` CPU/memory `requests` and `limits`, verified under traffic and CronJob execution with `kubectl top pods -n project`:
+
+| Workload | Requests (CPU / Memory) | Limits (CPU / Memory) |
+| :--- | :--- | :--- |
+| `todo-app` | `25m` / `64Mi` | `150m` / `128Mi` |
+| `todo-backend` | `25m` / `64Mi` | `150m` / `128Mi` |
+| `postgres` | `50m` / `128Mi` | `250m` / `256Mi` |
+| `todo-cronjob` | `10m` / `32Mi` | `100m` / `64Mi` |
+| `postgres-backup` | `25m` / `64Mi` | `200m` / `256Mi` |
+| `fake-gcs-server` (local/CI emulator) | `10m` / `32Mi` | `100m` / `128Mi` |
